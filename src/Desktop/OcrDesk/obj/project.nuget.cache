@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "RtEOnZS7XG0=",
+  "success": true,
+  "projectFilePath": "D:\\Prog\\Git\\OCR\\src\\Desktop\\OcrDesk\\OcrDesk.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Mahdi\\.nuget\\packages\\microsoft.windows.sdk.net.ref\\10.0.26100.57\\microsoft.windows.sdk.net.ref.10.0.26100.57.nupkg.sha512"
+  ],
+  "logs": []
+}
