@@ -106,8 +106,9 @@ public partial class MainWindow : Window
             var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
             using var softwareBitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
             var result = await engine.RecognizeAsync(softwareBitmap);
-            ExtractedTextBox.Text = result.Text;
-            StatusText.Text = string.IsNullOrWhiteSpace(result.Text) ? "No text was found in the image." : $"Text extracted from {_imageName}.";
+            var recognizedText = string.Join(Environment.NewLine, result.Lines.Select(line => line.Text));
+            ExtractedTextBox.Text = recognizedText;
+            StatusText.Text = string.IsNullOrWhiteSpace(recognizedText) ? "No text was found in the image." : $"Text extracted from {_imageName}.";
         }
         catch (Exception ex) { ShowError("Text extraction failed", ex); }
         finally { ExtractButton.IsEnabled = _imageBytes is not null; }
