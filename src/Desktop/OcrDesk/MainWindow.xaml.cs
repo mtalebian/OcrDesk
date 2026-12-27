@@ -1,6 +1,10 @@
 using Microsoft.Win32;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Navigation;
 using System.Windows.Media.Imaging;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
@@ -13,7 +17,45 @@ public partial class MainWindow : Window
     private byte[]? _imageBytes;
     private string? _imageName;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        UpdateEngineSetupLink();
+    }
+
+    private void OcrEngineSelector_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateEngineSetupLink();
+
+    private void UpdateEngineSetupLink()
+    {
+        if (EngineSetupLink is null || OcrEngineSelector.SelectedItem is not ComboBoxItem item) return;
+        var link = item.Tag?.ToString() switch
+        {
+            "Tesseract" => ("Get Tesseract", "https://github.com/UB-Mannheim/tesseract/wiki"),
+            "RapidOCR" => ("RapidOCR install", "https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/install_usage/rapidocr/install.en.md"),
+            "PaddleOCR" => ("PaddleOCR install", "https://www.paddleocr.ai/main/en/version3.x/installation.html"),
+            _ => ((string Label, string Url)?)null
+        };
+
+        if (link is null)
+        {
+            EngineSetupLinkContainer.Visibility = Visibility.Collapsed;
+            EngineSetupLink.NavigateUri = null;
+            EngineSetupLink.Inlines.Clear();
+            return;
+        }
+
+        EngineSetupLink.Inlines.Clear();
+        EngineSetupLink.Inlines.Add(new Run(link.Value.Label));
+        EngineSetupLink.NavigateUri = new Uri(link.Value.Url);
+        EngineSetupLinkContainer.Visibility = Visibility.Visible;
+    }
+
+    private void EngineSetupLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { ShowError("The setup page could not be opened", ex); }
+        e.Handled = true;
+    }
 
     private async void OpenImage_Click(object sender, RoutedEventArgs e)
     {
@@ -84,34 +126,73 @@ public partial class MainWindow : Window
     {
         if (_imageBytes is null) return;
         ExtractButton.IsEnabled = false;
-        StatusText.Text = "Recognizing text…";
+        var selectedEngine = (OcrEngineSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Windows";
+        var engineName = (OcrEngineSelector.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Windows OCR";
+        StatusText.Text = $"Recognizing with {engineName}…";
         try
         {
-            var engine = OcrEngine.TryCreateFromUserProfileLanguages();
-            if (engine is null)
+            string recognizedText;
+            if (selectedEngine == "Windows")
             {
-                StatusText.Text = "Windows OCR language is unavailable. Add an OCR language in Windows Settings.";
-                return;
+                recognizedText = await RecognizeWithWindowsAsync(_imageBytes);
+            }
+            else
+            {
+                var pngBytes = CreatePngBytes(PreviewImage.Source as BitmapSource
+                    ?? throw new InvalidOperationException("The image preview is unavailable."));
+                var tempPath = Path.Combine(Path.GetTempPath(), $"OcrDesk-{Guid.NewGuid():N}.png");
+                try
+                {
+                    await File.WriteAllBytesAsync(tempPath, pngBytes);
+                    recognizedText = selectedEngine switch
+                    {
+                        "Tesseract" => await ExternalOcrEngines.RunTesseractAsync(tempPath),
+                        "RapidOCR" => await ExternalOcrEngines.RunRapidOcrAsync(tempPath),
+                        "PaddleOCR" => await ExternalOcrEngines.RunPaddleOcrAsync(tempPath),
+                        _ => throw new InvalidOperationException("Choose a supported OCR engine.")
+                    };
+                }
+                finally
+                {
+                    try { File.Delete(tempPath); } catch (IOException) { }
+                }
             }
 
-            using var stream = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(stream))
-            {
-                writer.WriteBytes(_imageBytes);
-                await writer.StoreAsync();
-                await writer.FlushAsync();
-                writer.DetachStream();
-            }
-            stream.Seek(0);
-            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
-            using var softwareBitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-            var result = await engine.RecognizeAsync(softwareBitmap);
-            var recognizedText = string.Join(Environment.NewLine, result.Lines.Select(line => line.Text));
             ExtractedTextBox.Text = recognizedText;
-            StatusText.Text = string.IsNullOrWhiteSpace(recognizedText) ? "No text was found in the image." : $"Text extracted from {_imageName}.";
+            StatusText.Text = string.IsNullOrWhiteSpace(recognizedText) ? $"{engineName} found no text." : $"Text extracted from {_imageName} with {engineName}.";
         }
         catch (Exception ex) { ShowError("Text extraction failed", ex); }
         finally { ExtractButton.IsEnabled = _imageBytes is not null; }
+    }
+
+    private static async Task<string> RecognizeWithWindowsAsync(byte[] imageBytes)
+    {
+        var engine = OcrEngine.TryCreateFromUserProfileLanguages();
+        if (engine is null)
+            throw new InvalidOperationException("Windows OCR language is unavailable. Add an OCR language in Windows Settings.");
+
+        using var stream = new InMemoryRandomAccessStream();
+        using (var writer = new DataWriter(stream))
+        {
+            writer.WriteBytes(imageBytes);
+            await writer.StoreAsync();
+            await writer.FlushAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+        var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+        using var softwareBitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+        var result = await engine.RecognizeAsync(softwareBitmap);
+        return string.Join(Environment.NewLine, result.Lines.Select(line => line.Text));
+    }
+
+    private static byte[] CreatePngBytes(BitmapSource bitmap)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
 
     private void CopyText_Click(object sender, RoutedEventArgs e)

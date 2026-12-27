@@ -21,7 +21,16 @@
       <StackPanel Orientation="Horizontal">
         <Button x:Name="OpenButton" Content="Open image" Click="OpenImage_Click" Margin="0,0,9,0" />
         <Button x:Name="PasteButton" Content="Paste from clipboard" Click="PasteImage_Click" Margin="0,0,9,0" />
+        <ComboBox x:Name="OcrEngineSelector" Width="178" Height="38" VerticalContentAlignment="Center" Margin="0,0,9,0" SelectedIndex="0" SelectionChanged="OcrEngineSelector_SelectionChanged" ToolTip="Choose the OCR engine used for the next scan">
+          <ComboBoxItem Content="Windows OCR" Tag="Windows" />
+          <ComboBoxItem Content="Tesseract 5" Tag="Tesseract" />
+          <ComboBoxItem Content="RapidOCR" Tag="RapidOCR" />
+          <ComboBoxItem Content="PaddleOCR" Tag="PaddleOCR" />
+        </ComboBox>
         <Button x:Name="ExtractButton" Content="Extract text" Style="{StaticResource PrimaryButton}" Click="ExtractText_Click" IsEnabled="False" />
+        <TextBlock x:Name="EngineSetupLinkContainer" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Visibility="Collapsed">
+          <Hyperlink x:Name="EngineSetupLink" Foreground="{StaticResource AccentBrush}" RequestNavigate="EngineSetupLink_RequestNavigate" />
+        </TextBlock>
       </StackPanel>
       <TextBlock x:Name="ImageNameText" HorizontalAlignment="Right" VerticalAlignment="Center" Text="No image selected" Foreground="{StaticResource MutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="360" />
     </Grid>
@@ -60,7 +69,7 @@
     </Border>
     <DockPanel Grid.Row="4" LastChildFill="False">
       <TextBlock x:Name="StatusText" Text="Ready" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-      <TextBlock Text="Windows OCR · Image text is processed on this device" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+      <TextBlock Text="OCR runs locally on this device" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
     </DockPanel>
   </Grid>
 </Window>
