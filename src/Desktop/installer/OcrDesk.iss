@@ -1,3 +1,8 @@
+#define ProjectDir AddBackslash(SourcePath) + "..\OcrDesk"
+#define PublishExitCode Exec("dotnet", "publish """ + ProjectDir + "\OcrDesk.csproj"" --configuration Release --runtime win-x64 --self-contained true", ProjectDir, 1, SW_HIDE)
+#if PublishExitCode != 0
+  #error dotnet publish failed. Ensure the .NET 10 SDK is installed and review the publish output.
+#endif
 #define MyAppName "OcrDesk"
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "OcrDesk"
@@ -37,6 +42,9 @@ Name: "{autodesktop}\OcrDesk"; Filename: "{app}\OcrDesk.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\OcrDesk.exe"; Description: "Launch OcrDesk"; Flags: postinstall nowait skipifsilent
+
+
+
 
 
 
