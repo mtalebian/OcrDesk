@@ -6,7 +6,7 @@ OcrDesk is a Windows desktop app for extracting text from screenshots and other 
 
 ## Download
 
-Download the standalone Windows x64 installer from the [latest GitHub Release](https://github.com/mtalebian/OCR/releases/latest).
+Download the standalone Windows x64 installer from the [latest GitHub Release](https://github.com/mtalebian/OcrDesk/releases/latest).
 
 The installer includes the .NET runtime. Tesseract, RapidOCR, and PaddleOCR are optional external engines and must be installed separately to use them.
 
