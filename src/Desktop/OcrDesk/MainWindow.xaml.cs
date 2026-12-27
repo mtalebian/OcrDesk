@@ -75,7 +75,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"Could not save your notes before closing.\n\n{ex.Message}", "OcrDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         _allowWindowClose = true;
-        Close();
+        e.Cancel = false;
     }
 
     private static string GetNotesPath() => Path.Combine(
@@ -369,19 +369,20 @@ public partial class MainWindow : Window
         ClearSearchHighlights();
         _searchMatches.Clear();
         foreach (var paragraph in ExtractedTextBox.Document.Blocks.OfType<Paragraph>())
-            foreach (var run in paragraph.Inlines.OfType<Run>())
+        {
+            var runs = paragraph.Inlines.OfType<Run>().ToList();
+            var paragraphText = string.Concat(runs.Select(run => run.Text));
+            var searchFrom = 0;
+            while (searchFrom <= paragraphText.Length - query.Length)
             {
-                var searchFrom = 0;
-                while (searchFrom <= run.Text.Length - query.Length)
-                {
-                    var found = run.Text.IndexOf(query, searchFrom, StringComparison.CurrentCultureIgnoreCase);
-                    if (found < 0) break;
-                    var start = run.ContentStart.GetPositionAtOffset(found, LogicalDirection.Forward);
-                    var end = run.ContentStart.GetPositionAtOffset(found + query.Length, LogicalDirection.Backward);
-                    _searchMatches.Add(new TextRange(start, end));
-                    searchFrom = found + query.Length;
-                }
+                var found = paragraphText.IndexOf(query, searchFrom, StringComparison.CurrentCultureIgnoreCase);
+                if (found < 0) break;
+                var start = GetParagraphTextPosition(runs, found, LogicalDirection.Forward);
+                var end = GetParagraphTextPosition(runs, found + query.Length, LogicalDirection.Backward);
+                _searchMatches.Add(new TextRange(start, end));
+                searchFrom = found + query.Length;
             }
+        }
 
         if (_searchMatches.Count == 0)
         {
@@ -416,6 +417,25 @@ public partial class MainWindow : Window
             ExtractedTextBox.ScrollToVerticalOffset(targetOffset);
         }));
         SearchMatchStatus.Text = $"{_currentSearchMatchIndex + 1} of {_searchMatches.Count}";
+    }
+
+    private static TextPointer GetParagraphTextPosition(IReadOnlyList<Run> runs, int offset, LogicalDirection direction)
+    {
+        var consumed = 0;
+        for (var index = 0; index < runs.Count; index++)
+        {
+            var run = runs[index];
+            var runEnd = consumed + run.Text.Length;
+            var belongsToThisRun = offset < runEnd
+                || offset == runEnd && (direction == LogicalDirection.Backward || index == runs.Count - 1);
+            if (belongsToThisRun)
+                return run.ContentStart.GetPositionAtOffset(offset - consumed, direction);
+            consumed = runEnd;
+        }
+
+        if (runs.Count > 0 && offset == consumed)
+            return runs[^1].ContentEnd;
+        throw new ArgumentOutOfRangeException(nameof(offset));
     }
 
     private void ClearSearchHighlights()
