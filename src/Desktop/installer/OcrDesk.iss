@@ -18,9 +18,10 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-OutputDir=.
+OutputDir=dist
 OutputBaseFilename=OcrDesk-Setup-win-x64
 UninstallDisplayIcon={app}\OcrDesk.exe
+SetupIconFile=..\OcrDesk\Assets\OcrDesk.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -42,6 +43,7 @@ Name: "{autodesktop}\OcrDesk"; Filename: "{app}\OcrDesk.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\OcrDesk.exe"; Description: "Launch OcrDesk"; Flags: postinstall nowait skipifsilent
+
 
 
 
