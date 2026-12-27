@@ -5,12 +5,58 @@
         Title="OcrDesk" Width="1180" Height="820" MinWidth="1000" MinHeight="650"
         WindowStartupLocation="CenterScreen" Background="{StaticResource PageBrush}"
         FontFamily="Segoe UI Variable Text" Foreground="{StaticResource TextBrush}"
-        WindowStyle="None" ResizeMode="CanResize" StateChanged="MainWindow_StateChanged"
+        WindowStyle="SingleBorderWindow" ResizeMode="CanResize" StateChanged="MainWindow_StateChanged"
         Loaded="MainWindow_Loaded" Closing="MainWindow_Closing" SourceInitialized="MainWindow_SourceInitialized">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="64" CornerRadius="10" GlassFrameThickness="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/>
+        <shell:WindowChrome CaptionHeight="64" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
-    <Grid Margin="24,0,24,20">
+    <Window.Resources>
+        <Style x:Key="CaptionButtonStyle" TargetType="Button" BasedOn="{x:Null}">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#30343B"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#E9E9E9"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#DADADA"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CloseCaptionButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="#C42B1C"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="#A82316"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="16,2,16,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -18,9 +64,7 @@
         </Grid.RowDefinitions>
         <Grid Grid.Row="0" Height="42" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="42" Height="32" CornerRadius="12" Background="#EAF1FF" Margin="0,0,13,0">
-                    <TextBlock Text="▤" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <Image Width="36" Height="36" Source="pack://application:,,,/Assets/OcrDesk.png" Stretch="Uniform" Margin="0,0,12,0" AutomationProperties.Name="OcrDesk logo"/>
                 <StackPanel>
                     <TextBlock Text="OCR Desk" FontSize="23" FontWeight="SemiBold"/>
                 </StackPanel>
@@ -36,9 +80,18 @@
                 <Button x:Name="ExtractButton" Content="Extract" Height="32" Style="{StaticResource PrimaryButton}" Click="ExtractText_Click" IsEnabled="False" Padding="10,5" />
                 <Button x:Name="ExtractAllButton" Content="Extract All" Height="32" Click="ExtractAll_Click" Margin="8,0,0,0" IsEnabled="False" Padding="10,5" />
                 <StackPanel Orientation="Horizontal" Margin="14,0,0,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Content="—" Width="38" Height="32" Padding="0" ToolTip="Minimize" Click="MinimizeWindow_Click" />
-                    <Button x:Name="MaximizeButton" Content="□" Width="38" Height="32" Padding="0" ToolTip="Maximize" Click="ToggleMaximizeWindow_Click" />
-                    <Button Content="×" Width="38" Height="32" Padding="0" FontSize="18" ToolTip="Close" Click="CloseWindow_Click" />
+                    <Button Style="{StaticResource CaptionButtonStyle}" ToolTip="Minimize" AutomationProperties.Name="Minimize" Click="MinimizeWindow_Click">
+                        <Path Data="M0,16 H10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" StrokeStartLineCap="Square" StrokeEndLineCap="Square"/>
+                    </Button>
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButtonStyle}" ToolTip="Maximize" AutomationProperties.Name="Maximize" Click="ToggleMaximizeWindow_Click">
+                        <Grid Width="14" Height="14">
+                            <Path x:Name="MaximizeGlyph" Data="M3,3 H11 V11 H3 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.1"/>
+                            <Path x:Name="RestoreGlyph" Data="M5,3 H11 V9 M9,5 V11 H3 V5 H9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.1" Visibility="Collapsed"/>
+                        </Grid>
+                    </Button>
+                    <Button Style="{StaticResource CloseCaptionButtonStyle}" ToolTip="Close" AutomationProperties.Name="Close" Click="CloseWindow_Click">
+                        <Path Data="M14,11 L22,21 M22,11 L14,21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Height="10" Stretch="Fill" Width="10"/>
+                    </Button>
                 </StackPanel>
             </StackPanel>
         </Grid>
@@ -77,7 +130,7 @@
                         </StackPanel>
 
                     </DockPanel>
-                    
+
                     <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E8EDF4" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
                         <Grid>
                             <Image x:Name="PreviewImage" Stretch="Uniform" Margin="10" Visibility="Collapsed" Cursor="Hand" ToolTip="Click to view full screen"  MouseLeftButtonDown="PreviewImage_MouseLeftButtonDown" />
@@ -104,8 +157,12 @@
                         <DockPanel  >
                             <TextBlock Text="EXTRACTED TEXT" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBox x:Name="SearchTextBox" Width="150" Height="32" Padding="9,5" FontSize="12" VerticalContentAlignment="Center" ToolTip="Search extracted text" TextChanged="SearchTextBox_TextChanged" PreviewKeyDown="SearchTextBox_PreviewKeyDown" />
-                            <Button Content="↑" Width="32" Height="32" Padding="0" Margin="6,0,0,0" ToolTip="Previous match" Click="FindPrevious_Click" />
-                            <Button Content="↓" Width="32" Height="32" Padding="0" Margin="4,0,0,0" ToolTip="Next match" Click="FindNext_Click" />
+                            <Button Width="32" Height="32" Padding="0" Margin="6,0,0,0" ToolTip="Previous match" AutomationProperties.Name="Previous match" Click="FindPrevious_Click">
+                                <Path Width="14" Height="8" Stretch="Uniform" Data="M4,9 L8,5 L12,9" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Button>
+                            <Button Width="32" Height="32" Padding="0" Margin="4,0,0,0" ToolTip="Next match" AutomationProperties.Name="Next match" Click="FindNext_Click">
+                                <Path Width="14" Height="8" Stretch="Uniform" Data="M4,5 L8,9 L12,5" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Button>
                             <TextBlock x:Name="SearchMatchStatus" MinWidth="58" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11" Text="" />
                         </DockPanel>
                         <Button Content="Copy" Padding="12,5" FontSize="12" Click="CopyText_Click" HorizontalAlignment="Right"/>
@@ -136,3 +193,4 @@
         </Border>
     </Grid>
 </Window>
+

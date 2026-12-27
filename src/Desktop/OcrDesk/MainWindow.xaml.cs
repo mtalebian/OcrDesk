@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Automation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -75,8 +76,10 @@ public partial class MainWindow : Window
     {
         if (MaximizeButton is null) return;
         var maximized = WindowState == WindowState.Maximized;
-        MaximizeButton.Content = maximized ? "❐" : "□";
+        MaximizeGlyph.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+        RestoreGlyph.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
         MaximizeButton.ToolTip = maximized ? "Restore" : "Maximize";
+        AutomationProperties.SetName(MaximizeButton, maximized ? "Restore" : "Maximize");
     }
 
     private void MainWindow_SourceInitialized(object? sender, EventArgs e)

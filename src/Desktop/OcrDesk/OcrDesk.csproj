@@ -8,5 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>OcrDesk</AssemblyName>
     <RootNamespace>OcrDesk</RootNamespace>
+    <ApplicationIcon>Assets\OcrDesk.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\OcrDesk.png" />
+  </ItemGroup>
 </Project>
