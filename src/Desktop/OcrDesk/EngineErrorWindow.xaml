@@ -1,0 +1,28 @@
+<Window x:Class="OcrDesk.EngineErrorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OCR engine error" Width="500" Height="340" MinWidth="460" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{StaticResource PageBrush}" FontFamily="Segoe UI Variable Text" Foreground="{StaticResource TextBrush}">
+  <Grid Margin="24">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+      <Border Width="38" Height="38" CornerRadius="11" Background="#FFF0E8" Margin="0,0,12,0">
+        <TextBlock Text="!" FontSize="22" FontWeight="Bold" Foreground="#C2410C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="OCR extraction failed" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock x:Name="EngineNameText" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+      </StackPanel>
+    </StackPanel>
+    <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <TextBlock x:Name="ErrorMessageText" TextWrapping="Wrap" FontSize="12" />
+      </ScrollViewer>
+    </Border>
+    <DockPanel Grid.Row="2" Margin="0,16,0,0" LastChildFill="False">
+      <TextBlock x:Name="SetupLinkContainer" VerticalAlignment="Center" FontSize="12" />
+      <Button Content="Close" DockPanel.Dock="Right" IsDefault="True" Padding="18,8" Click="CloseButton_Click" />
+    </DockPanel>
+  </Grid>
+</Window>

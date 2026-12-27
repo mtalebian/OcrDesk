@@ -1,14 +1,14 @@
 using Microsoft.Win32;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using System.Windows.Navigation;
 using System.Windows.Media.Imaging;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
@@ -18,6 +18,9 @@ namespace OcrDesk;
 
 public partial class MainWindow : Window
 {
+    private const int WmGetMinMaxInfo = 0x0024;
+    private const uint MonitorDefaultToNearest = 0x00000002;
+
     private byte[]? _imageBytes;
     private bool _isUpdatingExtractedText;
     private bool _isApplyingSearchHighlights;
@@ -39,7 +42,6 @@ public partial class MainWindow : Window
             try { await SaveNotesAsync(); }
             catch (Exception) { }
         };
-        UpdateEngineSetupLink();
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -60,6 +62,89 @@ public partial class MainWindow : Window
         if (_isLoadingNotes) return;
         _notesSaveTimer.Stop();
         _notesSaveTimer.Start();
+    }
+
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void ToggleMaximizeWindow_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void MainWindow_StateChanged(object? sender, EventArgs e)
+    {
+        if (MaximizeButton is null) return;
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeButton.Content = maximized ? "❐" : "□";
+        MaximizeButton.ToolTip = maximized ? "Restore" : "Maximize";
+    }
+
+    private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+    {
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+            source.AddHook(WindowMessageHook);
+    }
+
+    private static IntPtr WindowMessageHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != WmGetMinMaxInfo) return IntPtr.Zero;
+
+        var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero) return IntPtr.Zero;
+
+        var monitorInfo = new NativeMonitorInfo { Size = Marshal.SizeOf<NativeMonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref monitorInfo)) return IntPtr.Zero;
+
+        var minMaxInfo = Marshal.PtrToStructure<NativeMinMaxInfo>(lParam);
+        minMaxInfo.MaxPosition.X = monitorInfo.WorkArea.Left - monitorInfo.MonitorArea.Left;
+        minMaxInfo.MaxPosition.Y = monitorInfo.WorkArea.Top - monitorInfo.MonitorArea.Top;
+        minMaxInfo.MaxSize.X = monitorInfo.WorkArea.Right - monitorInfo.WorkArea.Left;
+        minMaxInfo.MaxSize.Y = monitorInfo.WorkArea.Bottom - monitorInfo.WorkArea.Top;
+        Marshal.StructureToPtr(minMaxInfo, lParam, false);
+        handled = true;
+        return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref NativeMonitorInfo monitorInfo);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeMinMaxInfo
+    {
+        public NativePoint Reserved;
+        public NativePoint MaxSize;
+        public NativePoint MaxPosition;
+        public NativePoint MinTrackSize;
+        public NativePoint MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeMonitorInfo
+    {
+        public int Size;
+        public NativeRect MonitorArea;
+        public NativeRect WorkArea;
+        public uint Flags;
     }
 
     private async void MainWindow_Closing(object? sender, CancelEventArgs e)
@@ -91,40 +176,6 @@ public partial class MainWindow : Window
             await File.WriteAllTextAsync(notesPath, NotesTextBox.Text);
         }
         finally { _notesSaveSemaphore.Release(); }
-    }
-
-    private void OcrEngineSelector_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateEngineSetupLink();
-
-    private void UpdateEngineSetupLink()
-    {
-        if (EngineSetupLink is null || OcrEngineSelector.SelectedItem is not ComboBoxItem item) return;
-        var link = item.Tag?.ToString() switch
-        {
-            "Tesseract" => ("Get Tesseract", "https://github.com/UB-Mannheim/tesseract/wiki"),
-            "RapidOCR" => ("RapidOCR install", "https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/install_usage/rapidocr/install.en.md"),
-            "PaddleOCR" => ("PaddleOCR install", "https://www.paddleocr.ai/main/en/version3.x/installation.html"),
-            _ => ((string Label, string Url)?)null
-        };
-
-        if (link is null)
-        {
-            EngineSetupLinkContainer.Visibility = Visibility.Collapsed;
-            EngineSetupLink.NavigateUri = null;
-            EngineSetupLink.Inlines.Clear();
-            return;
-        }
-
-        EngineSetupLink.Inlines.Clear();
-        EngineSetupLink.Inlines.Add(new Run(link.Value.Label));
-        EngineSetupLink.NavigateUri = new Uri(link.Value.Url);
-        EngineSetupLinkContainer.Visibility = Visibility.Visible;
-    }
-
-    private void EngineSetupLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
-    {
-        try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
-        catch (Exception ex) { ShowError("The setup page could not be opened", ex); }
-        e.Handled = true;
     }
 
     private async void OpenImage_Click(object sender, RoutedEventArgs e)
@@ -183,9 +234,9 @@ public partial class MainWindow : Window
         PreviewImage.Source = bitmap;
         PreviewImage.Visibility = Visibility.Visible;
         EmptyImageState.Visibility = Visibility.Collapsed;
-        ImageNameText.Text = name;
-        ImageNameText.Visibility = Visibility.Visible;
-        ImageNameText.ToolTip = name;
+        //ImageNameText.Text = name;
+        //ImageNameText.Visibility = Visibility.Visible;
+        //ImageNameText.ToolTip = name;
         ImageSizeText.Text = $"{bitmap.PixelWidth} × {bitmap.PixelHeight}";
         SetOcrBusy(false);
         await Task.CompletedTask;
@@ -227,7 +278,7 @@ public partial class MainWindow : Window
 
             SetExtractedText(recognizedText);
         }
-        catch (Exception ex) { ShowError("Text extraction failed", ex); }
+        catch (Exception ex) { ShowEngineError(selectedEngine, ex); }
         finally { SetOcrBusy(false); }
     }
 
@@ -261,7 +312,7 @@ public partial class MainWindow : Window
         return stream.ToArray();
     }
 
-    private void PreviewImage_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void PreviewImage_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (PreviewImage.Source is not BitmapSource bitmap) return;
         e.Handled = true;
@@ -279,7 +330,7 @@ public partial class MainWindow : Window
             await File.WriteAllBytesAsync(imagePath, CreatePngBytes(bitmap));
             var newline = Environment.NewLine;
             var sections = new List<string>();
-            var engines = new[] { "Windows OCR", "Tesseract 5", "RapidOCR", "PaddleOCR" };
+            var engines = new[] { "RapidOCR", "Windows OCR", "Tesseract 5", "PaddleOCR" };
             foreach (var engine in engines)
             {
                 await Task.Yield();
@@ -485,5 +536,17 @@ public partial class MainWindow : Window
     private void ShowError(string title, Exception ex)
     {
         MessageBox.Show(this, $"{title}.\n\n{ex.Message}", "OcrDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private void ShowEngineError(string engine, Exception ex)
+    {
+        var (engineName, linkText, linkUri) = engine switch
+        {
+            "Tesseract" => ("Tesseract 5", "Install or configure Tesseract", "https://github.com/UB-Mannheim/tesseract/wiki"),
+            "RapidOCR" => ("RapidOCR", "Install or configure RapidOCR", "https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/install_usage/rapidocr/install.en.md"),
+            "PaddleOCR" => ("PaddleOCR", "Install or configure PaddleOCR", "https://www.paddleocr.ai/main/en/version3.x/installation.html"),
+            _ => ("Windows OCR", (string?)null, (string?)null)
+        };
+        new EngineErrorWindow(engineName, ex.Message, linkText, linkUri) { Owner = this }.ShowDialog();
     }
 }
