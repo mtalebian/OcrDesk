@@ -68,6 +68,12 @@
                 <StackPanel>
                     <TextBlock Text="OCR Desk" FontSize="23" FontWeight="SemiBold"/>
                 </StackPanel>
+                <Button Width="34" Height="34" Padding="0" Margin="10,0,0,0" ToolTip="About the developer" AutomationProperties.Name="About the developer" Click="AboutDeveloper_Click" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Grid Width="18" Height="18">
+                        <Ellipse Stroke="{StaticResource MutedBrush}" StrokeThickness="1.5"/>
+                        <TextBlock Text="?" FontFamily="Segoe UI Variable Text" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+                    </Grid>
+                </Button>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
 

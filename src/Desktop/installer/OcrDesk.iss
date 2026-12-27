@@ -4,7 +4,7 @@
   #error dotnet publish failed. Ensure the .NET 10 SDK is installed and review the publish output.
 #endif
 #define MyAppName "OcrDesk"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "OcrDesk"
 
 [Setup]
@@ -43,10 +43,3 @@ Name: "{autodesktop}\OcrDesk"; Filename: "{app}\OcrDesk.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\OcrDesk.exe"; Description: "Launch OcrDesk"; Flags: postinstall nowait skipifsilent
-
-
-
-
-
-
-

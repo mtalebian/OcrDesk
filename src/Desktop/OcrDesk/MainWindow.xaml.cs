@@ -72,6 +72,11 @@ public partial class MainWindow : Window
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void AboutDeveloper_Click(object sender, RoutedEventArgs e)
+    {
+        new AboutDeveloperWindow { Owner = this }.ShowDialog();
+    }
+
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
         if (MaximizeButton is null) return;
