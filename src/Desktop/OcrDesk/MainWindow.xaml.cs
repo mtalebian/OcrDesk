@@ -4,6 +4,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Navigation;
 using System.Windows.Media.Imaging;
 using Windows.Graphics.Imaging;
@@ -16,6 +18,10 @@ public partial class MainWindow : Window
 {
     private byte[]? _imageBytes;
     private string? _imageName;
+    private bool _isUpdatingExtractedText;
+    private bool _isApplyingSearchHighlights;
+    private int _currentSearchMatchIndex = -1;
+    private readonly List<TextRange> _searchMatches = [];
 
     public MainWindow()
     {
@@ -158,7 +164,7 @@ public partial class MainWindow : Window
                 }
             }
 
-            ExtractedTextBox.Text = recognizedText;
+            SetExtractedText(recognizedText);
             StatusText.Text = string.IsNullOrWhiteSpace(recognizedText) ? $"{engineName} found no text." : $"Text extracted from {_imageName} with {engineName}.";
         }
         catch (Exception ex) { ShowError("Text extraction failed", ex); }
@@ -228,13 +234,13 @@ public partial class MainWindow : Window
             await File.WriteAllBytesAsync(imagePath, CreatePngBytes(bitmap));
             var results = await RunAllEnginesAsync(imageBytes, imagePath);
             var newline = Environment.NewLine;
-            ExtractedTextBox.Text = string.Join(newline + newline + newline + newline, results.Select(result =>
+            SetExtractedText(string.Join(newline + newline + newline + newline, results.Select(result =>
             {
                 var text = result.Error is not null
                     ? $"[Unavailable] {result.Error}"
                     : string.IsNullOrWhiteSpace(result.Text) ? "No text recognized." : result.Text;
                 return $"{result.Engine}{newline}{text}";
-            }));
+            })));
             StatusText.Text = "All OCR engine results are in Extracted Text.";
         }
         catch (Exception ex) { ShowError("Could not extract with all engines", ex); }
@@ -282,9 +288,138 @@ public partial class MainWindow : Window
 
     private void CopyText_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrEmpty(ExtractedTextBox.Text)) { StatusText.Text = "There is no extracted text to copy."; return; }
-        Clipboard.SetText(ExtractedTextBox.Text);
+        var text = GetExtractedText();
+        if (string.IsNullOrEmpty(text)) { StatusText.Text = "There is no extracted text to copy."; return; }
+        Clipboard.SetText(text);
         StatusText.Text = "Extracted text copied to clipboard.";
+    }
+
+    private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e) => SelectSearchMatch(forward: true, fromBeginning: true);
+
+    private void ExtractedTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isUpdatingExtractedText || _isApplyingSearchHighlights) return;
+        if (!string.IsNullOrWhiteSpace(SearchTextBox.Text))
+            SelectSearchMatch(forward: true, fromBeginning: true);
+        else
+            ClearSearchHighlights();
+    }
+
+    private void FindNext_Click(object sender, RoutedEventArgs e) => SelectSearchMatch(forward: true);
+
+    private void FindPrevious_Click(object sender, RoutedEventArgs e) => SelectSearchMatch(forward: false);
+
+    private void SearchTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        SelectSearchMatch(forward: Keyboard.Modifiers != ModifierKeys.Shift);
+        e.Handled = true;
+    }
+
+    private void SelectSearchMatch(bool forward, bool fromBeginning = false)
+    {
+        if (_isApplyingSearchHighlights) return;
+        _isApplyingSearchHighlights = true;
+        try { SelectSearchMatchCore(forward, fromBeginning); }
+        finally { _isApplyingSearchHighlights = false; }
+    }
+
+    private void SelectSearchMatchCore(bool forward, bool fromBeginning)
+    {
+        var query = SearchTextBox.Text;
+        var text = GetExtractedText();
+        if (string.IsNullOrEmpty(query) || string.IsNullOrEmpty(text))
+        {
+            SearchMatchStatus.Text = string.Empty;
+            _searchMatches.Clear();
+            _currentSearchMatchIndex = -1;
+            ClearSearchHighlights();
+            return;
+        }
+
+        ClearSearchHighlights();
+        _searchMatches.Clear();
+        foreach (var paragraph in ExtractedTextBox.Document.Blocks.OfType<Paragraph>())
+        foreach (var run in paragraph.Inlines.OfType<Run>())
+        {
+            var searchFrom = 0;
+            while (searchFrom <= run.Text.Length - query.Length)
+            {
+                var found = run.Text.IndexOf(query, searchFrom, StringComparison.CurrentCultureIgnoreCase);
+                if (found < 0) break;
+                var start = run.ContentStart.GetPositionAtOffset(found, LogicalDirection.Forward);
+                var end = run.ContentStart.GetPositionAtOffset(found + query.Length, LogicalDirection.Backward);
+                _searchMatches.Add(new TextRange(start, end));
+                searchFrom = found + query.Length;
+            }
+        }
+
+        if (_searchMatches.Count == 0)
+        {
+            SearchMatchStatus.Text = "0 matches";
+            _currentSearchMatchIndex = -1;
+            return;
+        }
+
+        if (fromBeginning)
+            _currentSearchMatchIndex = 0;
+        else if (forward)
+            _currentSearchMatchIndex = (_currentSearchMatchIndex + 1) % _searchMatches.Count;
+        else
+            _currentSearchMatchIndex = (_currentSearchMatchIndex - 1 + _searchMatches.Count) % _searchMatches.Count;
+
+        for (var index = 0; index < _searchMatches.Count; index++)
+        {
+            var brush = index == _currentSearchMatchIndex
+                ? new SolidColorBrush(Color.FromRgb(255, 190, 75))
+                : new SolidColorBrush(Color.FromRgb(255, 236, 170));
+            _searchMatches[index].ApplyPropertyValue(TextElement.BackgroundProperty, brush);
+        }
+        var selectedMatch = _searchMatches[_currentSearchMatchIndex];
+        ExtractedTextBox.Selection.Select(selectedMatch.Start, selectedMatch.End);
+        SearchMatchStatus.Text = $"{_currentSearchMatchIndex + 1} of {_searchMatches.Count}";
+    }
+
+    private void ClearSearchHighlights()
+    {
+        var wasApplying = _isApplyingSearchHighlights;
+        _isApplyingSearchHighlights = true;
+        try
+        {
+            foreach (var paragraph in ExtractedTextBox.Document.Blocks.OfType<Paragraph>())
+            foreach (var run in paragraph.Inlines.OfType<Run>())
+                run.Background = Brushes.Transparent;
+        }
+        finally { _isApplyingSearchHighlights = wasApplying; }
+    }
+
+    private void SetExtractedText(string text)
+    {
+        _isUpdatingExtractedText = true;
+        try
+        {
+            var document = ExtractedTextBox.Document;
+            document.Blocks.Clear();
+            var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+            foreach (var line in normalized.Split('\n'))
+            {
+                var paragraph = new Paragraph { Margin = new Thickness(0) };
+                if (line.Length > 0) paragraph.Inlines.Add(new Run(line));
+                document.Blocks.Add(paragraph);
+            }
+        }
+        finally { _isUpdatingExtractedText = false; }
+
+        if (!string.IsNullOrWhiteSpace(SearchTextBox.Text)) SelectSearchMatch(forward: true, fromBeginning: true);
+        else ClearSearchHighlights();
+    }
+
+    private string GetExtractedText()
+    {
+        var text = new TextRange(ExtractedTextBox.Document.ContentStart, ExtractedTextBox.Document.ContentEnd).Text;
+        return text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2]
+            : text.EndsWith('\n') ? text[..^1]
+            : text;
     }
 
     private void ClearNotes_Click(object sender, RoutedEventArgs e) => NotesTextBox.Clear();

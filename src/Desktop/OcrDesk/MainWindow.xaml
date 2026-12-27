@@ -4,74 +4,123 @@
         Title="OcrDesk" Width="1180" Height="820" MinWidth="900" MinHeight="650"
         WindowStartupLocation="CenterScreen" Background="{StaticResource PageBrush}"
         FontFamily="Segoe UI Variable Text" Foreground="{StaticResource TextBrush}">
-  <Grid Margin="28,20,28,20">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="190"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid Grid.Row="0" Margin="0,0,0,20">
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <Border Width="42" Height="42" CornerRadius="12" Background="#EAF1FF" Margin="0,0,13,0">
-          <TextBlock Text="▤" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Border>
-        <StackPanel><TextBlock Text="OcrDesk" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="Extract text from images, then keep your notes close." FontSize="13" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/></StackPanel>
-      </StackPanel>
-      <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#EAF7EF" CornerRadius="12" Padding="10,6">
-        <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#20A464" Margin="0,0,7,0"/><TextBlock Text="On-device OCR" FontSize="12" FontWeight="SemiBold" Foreground="#24734A"/></StackPanel>
-      </Border>
-    </Grid>
-    <Grid Grid.Row="1" Margin="0,0,0,16">
-      <StackPanel Orientation="Horizontal">
-        <Button x:Name="OpenButton" Content="Open image" Click="OpenImage_Click" Margin="0,0,9,0" />
-        <Button x:Name="PasteButton" Content="Paste from clipboard" Click="PasteImage_Click" Margin="0,0,9,0" />
-        <ComboBox x:Name="OcrEngineSelector" Width="178" Height="38" VerticalContentAlignment="Center" Margin="0,0,9,0" SelectedIndex="0" SelectionChanged="OcrEngineSelector_SelectionChanged" ToolTip="Choose the OCR engine used for the next scan">
-          <ComboBoxItem Content="Windows OCR" Tag="Windows" />
-          <ComboBoxItem Content="Tesseract 5" Tag="Tesseract" />
-          <ComboBoxItem Content="RapidOCR" Tag="RapidOCR" />
-          <ComboBoxItem Content="PaddleOCR" Tag="PaddleOCR" />
-        </ComboBox>
-        <Button x:Name="ExtractButton" Content="Extract text" Style="{StaticResource PrimaryButton}" Click="ExtractText_Click" IsEnabled="False" />
-        <Button x:Name="ExtractAllButton" Content="Extract all" Click="ExtractAll_Click" Margin="9,0,0,0" IsEnabled="False" />
-        <Button x:Name="CompareButton" Content="Compare engines" Click="CompareEngines_Click" Margin="9,0,0,0" IsEnabled="False" />
-        <TextBlock x:Name="EngineSetupLinkContainer" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Visibility="Collapsed">
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="190"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" Margin="0,0,0,20">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="42" Height="42" CornerRadius="12" Background="#EAF1FF" Margin="0,0,13,0">
+                    <TextBlock Text="▤" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="OcrDesk" FontSize="23" FontWeight="SemiBold"/>
+                    <TextBlock Text="Extract text from images, then keep your notes close." FontSize="13" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </StackPanel>
+            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#EAF7EF" CornerRadius="12" Padding="10,6">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="7" Height="7" Fill="#20A464" Margin="0,0,7,0"/>
+                    <TextBlock Text="On-device OCR" FontSize="12" FontWeight="SemiBold" Foreground="#24734A"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="1" Margin="0,0,0,16">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="OpenButton" Content="Open image" Click="OpenImage_Click" Margin="0,0,9,0" />
+                <Button x:Name="PasteButton" Content="Paste from clipboard" Click="PasteImage_Click" Margin="0,0,9,0" />
+                <ComboBox x:Name="OcrEngineSelector" Width="178" Height="38" VerticalContentAlignment="Center" Margin="0,0,9,0" SelectedIndex="0" SelectionChanged="OcrEngineSelector_SelectionChanged" ToolTip="Choose the OCR engine used for the next scan">
+                    <ComboBoxItem Content="Windows OCR" Tag="Windows" />
+                    <ComboBoxItem Content="Tesseract 5" Tag="Tesseract" />
+                    <ComboBoxItem Content="RapidOCR" Tag="RapidOCR" />
+                    <ComboBoxItem Content="PaddleOCR" Tag="PaddleOCR" />
+                </ComboBox>
+                <Button x:Name="ExtractButton" Content="Extract text" Style="{StaticResource PrimaryButton}" Click="ExtractText_Click" IsEnabled="False" />
+                <Button x:Name="ExtractAllButton" Content="Extract all" Click="ExtractAll_Click" Margin="9,0,0,0" IsEnabled="False" />
+                <Button x:Name="CompareButton" Content="Compare engines" Click="CompareEngines_Click" Margin="9,0,0,0" IsEnabled="False" />
+                <TextBlock x:Name="EngineSetupLinkContainer" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Visibility="Collapsed">
           <Hyperlink x:Name="EngineSetupLink" Foreground="{StaticResource AccentBrush}" RequestNavigate="EngineSetupLink_RequestNavigate" />
-        </TextBlock>
-      </StackPanel>
-      <TextBlock x:Name="ImageNameText" HorizontalAlignment="Right" VerticalAlignment="Center" Text="No image selected" Foreground="{StaticResource MutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="360" />
-    </Grid>
-    <Grid Grid.Row="2" Margin="0,0,0,16">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-      <Border Grid.Column="0" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16">
-        <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <DockPanel Margin="0,0,0,12"><TextBlock Text="SOURCE IMAGE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ImageSizeText" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource MutedBrush}"/></DockPanel>
-          <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E8EDF4" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                </TextBlock>
+            </StackPanel>
+            <TextBlock x:Name="ImageNameText" HorizontalAlignment="Right" VerticalAlignment="Center" Text="No image selected" Foreground="{StaticResource MutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="360" />
+        </Grid>
+        <Grid Grid.Row="2" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,12">
+                        <TextBlock Text="SOURCE IMAGE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/>
+                        <TextBlock x:Name="ImageSizeText" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                    </DockPanel>
+                    <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E8EDF4" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                        <Grid>
+                            <Image x:Name="PreviewImage" Stretch="Uniform" Margin="10" Visibility="Collapsed" />
+                            <StackPanel x:Name="EmptyImageState" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="52" Height="52" CornerRadius="16" Background="#EEF2F7" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                    <TextBlock Text="▧" FontSize="24" Foreground="#718096" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="Your image will appear here" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Open a file or paste an image to get started." FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,10">
+
+                        <DockPanel  >
+                            <TextBlock Text="EXTRACTED TEXT" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBox x:Name="SearchTextBox" Width="150" Height="32" Padding="9,5" FontSize="12" VerticalContentAlignment="Center" ToolTip="Search extracted text" TextChanged="SearchTextBox_TextChanged" PreviewKeyDown="SearchTextBox_PreviewKeyDown" />
+                            <Button Content="↑" Width="32" Height="32" Padding="0" Margin="6,0,0,0" ToolTip="Previous match" Click="FindPrevious_Click" />
+                            <Button Content="↓" Width="32" Height="32" Padding="0" Margin="4,0,0,0" ToolTip="Next match" Click="FindNext_Click" />
+                            <TextBlock x:Name="SearchMatchStatus" MinWidth="58" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11" Text="" />
+                        </DockPanel>
+                        <Button Content="Copy" Padding="12,5" FontSize="12" Click="CopyText_Click" HorizontalAlignment="Right"/>
+                    </Grid>
+          <RichTextBox x:Name="ExtractedTextBox" Grid.Row="2" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" FontFamily="Consolas" FontSize="13" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextChanged="ExtractedTextBox_TextChanged">
+            <RichTextBox.Document><FlowDocument PagePadding="14" /></RichTextBox.Document>
+          </RichTextBox>
+                </Grid>
+            </Border>
+        </Grid>
+        <Border Grid.Row="3" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,0,12">
             <Grid>
-              <Image x:Name="PreviewImage" Stretch="Uniform" Margin="10" Visibility="Collapsed" />
-              <StackPanel x:Name="EmptyImageState" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Border Width="52" Height="52" CornerRadius="16" Background="#EEF2F7" HorizontalAlignment="Center" Margin="0,0,0,12"><TextBlock Text="▧" FontSize="24" Foreground="#718096" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                <TextBlock Text="Your image will appear here" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                <TextBlock Text="Open a file or paste an image to get started." FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
-              </StackPanel>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="NOTES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="  Your notes stay here while you work" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <Button Content="Clear" Padding="11,4" FontSize="12" Click="ClearNotes_Click" HorizontalAlignment="Right"/>
+                </Grid>
+                <TextBox x:Name="NotesTextBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="13" Padding="12" />
             </Grid>
-          </Border>
-        </Grid>
-      </Border>
-      <Border Grid.Column="2" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16">
-        <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <Grid Margin="0,0,0,12"><TextBlock Text="EXTRACTED TEXT" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/><Button Content="Copy" Padding="12,5" FontSize="12" Click="CopyText_Click" HorizontalAlignment="Right"/></Grid>
-          <TextBox x:Name="ExtractedTextBox" Grid.Row="1" AcceptsReturn="True" Text="" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" />
-        </Grid>
-      </Border>
+        </Border>
+        <DockPanel Grid.Row="4" LastChildFill="False">
+            <TextBlock x:Name="StatusText" Text="Ready" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="OCR runs locally on this device" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+        </DockPanel>
     </Grid>
-    <Border Grid.Row="3" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,0,12">
-      <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <Grid Margin="0,0,0,10"><StackPanel Orientation="Horizontal"><TextBlock Text="NOTES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/><TextBlock Text="  Your notes stay here while you work" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/></StackPanel><Button Content="Clear" Padding="11,4" FontSize="12" Click="ClearNotes_Click" HorizontalAlignment="Right"/></Grid>
-        <TextBox x:Name="NotesTextBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="13" Padding="12" />
-      </Grid>
-    </Border>
-    <DockPanel Grid.Row="4" LastChildFill="False">
-      <TextBlock x:Name="StatusText" Text="Ready" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-      <TextBlock Text="OCR runs locally on this device" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-    </DockPanel>
-  </Grid>
 </Window>
