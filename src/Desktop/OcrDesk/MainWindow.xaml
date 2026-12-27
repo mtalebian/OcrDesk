@@ -28,6 +28,8 @@
           <ComboBoxItem Content="PaddleOCR" Tag="PaddleOCR" />
         </ComboBox>
         <Button x:Name="ExtractButton" Content="Extract text" Style="{StaticResource PrimaryButton}" Click="ExtractText_Click" IsEnabled="False" />
+        <Button x:Name="ExtractAllButton" Content="Extract all" Click="ExtractAll_Click" Margin="9,0,0,0" IsEnabled="False" />
+        <Button x:Name="CompareButton" Content="Compare engines" Click="CompareEngines_Click" Margin="9,0,0,0" IsEnabled="False" />
         <TextBlock x:Name="EngineSetupLinkContainer" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Visibility="Collapsed">
           <Hyperlink x:Name="EngineSetupLink" Foreground="{StaticResource AccentBrush}" RequestNavigate="EngineSetupLink_RequestNavigate" />
         </TextBlock>

@@ -117,7 +117,7 @@ public partial class MainWindow : Window
         ImageNameText.Text = name;
         ImageNameText.ToolTip = name;
         ImageSizeText.Text = $"{bitmap.PixelWidth} × {bitmap.PixelHeight}";
-        ExtractButton.IsEnabled = true;
+        SetOcrBusy(false);
         StatusText.Text = "Image ready. Select Extract text to run OCR.";
         await Task.CompletedTask;
     }
@@ -125,7 +125,7 @@ public partial class MainWindow : Window
     private async void ExtractText_Click(object sender, RoutedEventArgs e)
     {
         if (_imageBytes is null) return;
-        ExtractButton.IsEnabled = false;
+        SetOcrBusy(true);
         var selectedEngine = (OcrEngineSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Windows";
         var engineName = (OcrEngineSelector.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Windows OCR";
         StatusText.Text = $"Recognizing with {engineName}…";
@@ -162,7 +162,7 @@ public partial class MainWindow : Window
             StatusText.Text = string.IsNullOrWhiteSpace(recognizedText) ? $"{engineName} found no text." : $"Text extracted from {_imageName} with {engineName}.";
         }
         catch (Exception ex) { ShowError("Text extraction failed", ex); }
-        finally { ExtractButton.IsEnabled = _imageBytes is not null; }
+        finally { SetOcrBusy(false); }
     }
 
     private static async Task<string> RecognizeWithWindowsAsync(byte[] imageBytes)
@@ -193,6 +193,91 @@ public partial class MainWindow : Window
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return stream.ToArray();
+    }
+
+    private async void CompareEngines_Click(object sender, RoutedEventArgs e)
+    {
+        if (_imageBytes is null || PreviewImage.Source is not BitmapSource bitmap) return;
+        var imageBytes = _imageBytes;
+        SetOcrBusy(true);
+        var imagePath = Path.Combine(Path.GetTempPath(), $"OcrDesk-Compare-{Guid.NewGuid():N}.png");
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, CreatePngBytes(bitmap));
+            var results = await RunAllEnginesAsync(imageBytes, imagePath);
+            var comparisonWindow = new ComparisonWindow(results) { Owner = this };
+            comparisonWindow.ShowDialog();
+            StatusText.Text = "Engine comparison complete.";
+        }
+        catch (Exception ex) { ShowError("Could not compare OCR engines", ex); }
+        finally
+        {
+            try { File.Delete(imagePath); } catch (IOException) { }
+            SetOcrBusy(false);
+        }
+    }
+
+    private async void ExtractAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (_imageBytes is null || PreviewImage.Source is not BitmapSource bitmap) return;
+        var imageBytes = _imageBytes;
+        SetOcrBusy(true);
+        var imagePath = Path.Combine(Path.GetTempPath(), $"OcrDesk-ExtractAll-{Guid.NewGuid():N}.png");
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, CreatePngBytes(bitmap));
+            var results = await RunAllEnginesAsync(imageBytes, imagePath);
+            var newline = Environment.NewLine;
+            ExtractedTextBox.Text = string.Join(newline + newline + newline + newline, results.Select(result =>
+            {
+                var text = result.Error is not null
+                    ? $"[Unavailable] {result.Error}"
+                    : string.IsNullOrWhiteSpace(result.Text) ? "No text recognized." : result.Text;
+                return $"{result.Engine}{newline}{text}";
+            }));
+            StatusText.Text = "All OCR engine results are in Extracted Text.";
+        }
+        catch (Exception ex) { ShowError("Could not extract with all engines", ex); }
+        finally
+        {
+            try { File.Delete(imagePath); } catch (IOException) { }
+            SetOcrBusy(false);
+        }
+    }
+
+    private async Task<List<OcrComparisonResult>> RunAllEnginesAsync(byte[] imageBytes, string imagePath)
+    {
+        var results = new List<OcrComparisonResult>();
+        var engines = new[] { "Windows OCR", "Tesseract 5", "RapidOCR", "PaddleOCR" };
+        foreach (var engine in engines)
+        {
+            StatusText.Text = $"Running {engine}…";
+            await Task.Yield();
+            try
+            {
+                var text = engine switch
+                {
+                    "Windows OCR" => await RecognizeWithWindowsAsync(imageBytes),
+                    "Tesseract 5" => await ExternalOcrEngines.RunTesseractAsync(imagePath),
+                    "RapidOCR" => await ExternalOcrEngines.RunRapidOcrAsync(imagePath),
+                    "PaddleOCR" => await ExternalOcrEngines.RunPaddleOcrAsync(imagePath),
+                    _ => string.Empty
+                };
+                results.Add(new OcrComparisonResult(engine, text, null));
+            }
+            catch (Exception ex) { results.Add(new OcrComparisonResult(engine, null, ex.Message)); }
+        }
+        return results;
+    }
+
+    private void SetOcrBusy(bool isBusy)
+    {
+        OpenButton.IsEnabled = !isBusy;
+        PasteButton.IsEnabled = !isBusy;
+        OcrEngineSelector.IsEnabled = !isBusy;
+        ExtractButton.IsEnabled = !isBusy && _imageBytes is not null;
+        ExtractAllButton.IsEnabled = !isBusy && _imageBytes is not null;
+        CompareButton.IsEnabled = !isBusy && _imageBytes is not null;
     }
 
     private void CopyText_Click(object sender, RoutedEventArgs e)
