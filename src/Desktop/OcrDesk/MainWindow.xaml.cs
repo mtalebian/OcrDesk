@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -6,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using System.Windows.Navigation;
 using System.Windows.Media.Imaging;
 using Windows.Graphics.Imaging;
@@ -17,16 +19,78 @@ namespace OcrDesk;
 public partial class MainWindow : Window
 {
     private byte[]? _imageBytes;
-    private string? _imageName;
     private bool _isUpdatingExtractedText;
     private bool _isApplyingSearchHighlights;
     private int _currentSearchMatchIndex = -1;
     private readonly List<TextRange> _searchMatches = [];
+    private readonly DispatcherTimer _notesSaveTimer;
+    private readonly SemaphoreSlim _notesSaveSemaphore = new(1, 1);
+    private bool _isLoadingNotes;
+    private bool _isClosingSaveInProgress;
+    private bool _allowWindowClose;
 
     public MainWindow()
     {
         InitializeComponent();
+        _notesSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(650) };
+        _notesSaveTimer.Tick += async (_, _) =>
+        {
+            _notesSaveTimer.Stop();
+            try { await SaveNotesAsync(); }
+            catch (Exception) { }
+        };
         UpdateEngineSetupLink();
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        _isLoadingNotes = true;
+        try
+        {
+            var notesPath = GetNotesPath();
+            if (File.Exists(notesPath))
+                NotesTextBox.Text = await File.ReadAllTextAsync(notesPath);
+        }
+        catch (Exception) { }
+        finally { _isLoadingNotes = false; }
+    }
+
+    private void NotesTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isLoadingNotes) return;
+        _notesSaveTimer.Stop();
+        _notesSaveTimer.Start();
+    }
+
+    private async void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_allowWindowClose) return;
+        e.Cancel = true;
+        if (_isClosingSaveInProgress) return;
+        _isClosingSaveInProgress = true;
+        _notesSaveTimer.Stop();
+        try { await SaveNotesAsync(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Could not save your notes before closing.\n\n{ex.Message}", "OcrDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        _allowWindowClose = true;
+        Close();
+    }
+
+    private static string GetNotesPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OcrDesk", "notes.txt");
+
+    private async Task SaveNotesAsync()
+    {
+        await _notesSaveSemaphore.WaitAsync();
+        try
+        {
+            var notesPath = GetNotesPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(notesPath)!);
+            await File.WriteAllTextAsync(notesPath, NotesTextBox.Text);
+        }
+        finally { _notesSaveSemaphore.Release(); }
     }
 
     private void OcrEngineSelector_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateEngineSetupLink();
@@ -86,7 +150,7 @@ public partial class MainWindow : Window
             if (Clipboard.ContainsImage())
             {
                 var image = Clipboard.GetImage();
-                if (image is null) { StatusText.Text = "Clipboard does not contain a readable image."; return; }
+                if (image is null) return;
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
                 using var stream = new MemoryStream();
@@ -99,7 +163,7 @@ public partial class MainWindow : Window
                 if (!string.IsNullOrWhiteSpace(path))
                     await LoadImageAsync(await File.ReadAllBytesAsync(path), Path.GetFileName(path));
             }
-            else StatusText.Text = "No image found in the clipboard.";
+            else return;
         }
         catch (Exception ex) { ShowError("The clipboard image could not be read", ex); }
     }
@@ -116,15 +180,14 @@ public partial class MainWindow : Window
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0) throw new InvalidDataException("The selected file is not a supported image.");
 
         _imageBytes = bytes;
-        _imageName = name;
         PreviewImage.Source = bitmap;
         PreviewImage.Visibility = Visibility.Visible;
         EmptyImageState.Visibility = Visibility.Collapsed;
         ImageNameText.Text = name;
+        ImageNameText.Visibility = Visibility.Visible;
         ImageNameText.ToolTip = name;
         ImageSizeText.Text = $"{bitmap.PixelWidth} × {bitmap.PixelHeight}";
         SetOcrBusy(false);
-        StatusText.Text = "Image ready. Select Extract text to run OCR.";
         await Task.CompletedTask;
     }
 
@@ -133,8 +196,6 @@ public partial class MainWindow : Window
         if (_imageBytes is null) return;
         SetOcrBusy(true);
         var selectedEngine = (OcrEngineSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Windows";
-        var engineName = (OcrEngineSelector.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Windows OCR";
-        StatusText.Text = $"Recognizing with {engineName}…";
         try
         {
             string recognizedText;
@@ -165,7 +226,6 @@ public partial class MainWindow : Window
             }
 
             SetExtractedText(recognizedText);
-            StatusText.Text = string.IsNullOrWhiteSpace(recognizedText) ? $"{engineName} found no text." : $"Text extracted from {_imageName} with {engineName}.";
         }
         catch (Exception ex) { ShowError("Text extraction failed", ex); }
         finally { SetOcrBusy(false); }
@@ -201,26 +261,11 @@ public partial class MainWindow : Window
         return stream.ToArray();
     }
 
-    private async void CompareEngines_Click(object sender, RoutedEventArgs e)
+    private void PreviewImage_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_imageBytes is null || PreviewImage.Source is not BitmapSource bitmap) return;
-        var imageBytes = _imageBytes;
-        SetOcrBusy(true);
-        var imagePath = Path.Combine(Path.GetTempPath(), $"OcrDesk-Compare-{Guid.NewGuid():N}.png");
-        try
-        {
-            await File.WriteAllBytesAsync(imagePath, CreatePngBytes(bitmap));
-            var results = await RunAllEnginesAsync(imageBytes, imagePath);
-            var comparisonWindow = new ComparisonWindow(results) { Owner = this };
-            comparisonWindow.ShowDialog();
-            StatusText.Text = "Engine comparison complete.";
-        }
-        catch (Exception ex) { ShowError("Could not compare OCR engines", ex); }
-        finally
-        {
-            try { File.Delete(imagePath); } catch (IOException) { }
-            SetOcrBusy(false);
-        }
+        if (PreviewImage.Source is not BitmapSource bitmap) return;
+        e.Handled = true;
+        new ImageViewerWindow(bitmap) { Owner = this }.ShowDialog();
     }
 
     private async void ExtractAll_Click(object sender, RoutedEventArgs e)
@@ -232,16 +277,27 @@ public partial class MainWindow : Window
         try
         {
             await File.WriteAllBytesAsync(imagePath, CreatePngBytes(bitmap));
-            var results = await RunAllEnginesAsync(imageBytes, imagePath);
             var newline = Environment.NewLine;
-            SetExtractedText(string.Join(newline + newline + newline + newline, results.Select(result =>
+            var sections = new List<string>();
+            var engines = new[] { "Windows OCR", "Tesseract 5", "RapidOCR", "PaddleOCR" };
+            foreach (var engine in engines)
             {
-                var text = result.Error is not null
-                    ? $"[Unavailable] {result.Error}"
-                    : string.IsNullOrWhiteSpace(result.Text) ? "No text recognized." : result.Text;
-                return $"{result.Engine}{newline}{text}";
-            })));
-            StatusText.Text = "All OCR engine results are in Extracted Text.";
+                await Task.Yield();
+                try
+                {
+                    var text = engine switch
+                    {
+                        "Windows OCR" => await RecognizeWithWindowsAsync(imageBytes),
+                        "Tesseract 5" => await ExternalOcrEngines.RunTesseractAsync(imagePath),
+                        "RapidOCR" => await ExternalOcrEngines.RunRapidOcrAsync(imagePath),
+                        "PaddleOCR" => await ExternalOcrEngines.RunPaddleOcrAsync(imagePath),
+                        _ => string.Empty
+                    };
+                    sections.Add($"{engine}{newline}{(string.IsNullOrWhiteSpace(text) ? "No text recognized." : text)}");
+                }
+                catch (Exception ex) { sections.Add($"{engine}{newline}[Unavailable] {ex.Message}"); }
+            }
+            SetExtractedText(string.Join(newline + newline + newline + newline, sections));
         }
         catch (Exception ex) { ShowError("Could not extract with all engines", ex); }
         finally
@@ -251,31 +307,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<List<OcrComparisonResult>> RunAllEnginesAsync(byte[] imageBytes, string imagePath)
-    {
-        var results = new List<OcrComparisonResult>();
-        var engines = new[] { "Windows OCR", "Tesseract 5", "RapidOCR", "PaddleOCR" };
-        foreach (var engine in engines)
-        {
-            StatusText.Text = $"Running {engine}…";
-            await Task.Yield();
-            try
-            {
-                var text = engine switch
-                {
-                    "Windows OCR" => await RecognizeWithWindowsAsync(imageBytes),
-                    "Tesseract 5" => await ExternalOcrEngines.RunTesseractAsync(imagePath),
-                    "RapidOCR" => await ExternalOcrEngines.RunRapidOcrAsync(imagePath),
-                    "PaddleOCR" => await ExternalOcrEngines.RunPaddleOcrAsync(imagePath),
-                    _ => string.Empty
-                };
-                results.Add(new OcrComparisonResult(engine, text, null));
-            }
-            catch (Exception ex) { results.Add(new OcrComparisonResult(engine, null, ex.Message)); }
-        }
-        return results;
-    }
-
     private void SetOcrBusy(bool isBusy)
     {
         OpenButton.IsEnabled = !isBusy;
@@ -283,15 +314,13 @@ public partial class MainWindow : Window
         OcrEngineSelector.IsEnabled = !isBusy;
         ExtractButton.IsEnabled = !isBusy && _imageBytes is not null;
         ExtractAllButton.IsEnabled = !isBusy && _imageBytes is not null;
-        CompareButton.IsEnabled = !isBusy && _imageBytes is not null;
     }
 
     private void CopyText_Click(object sender, RoutedEventArgs e)
     {
         var text = GetExtractedText();
-        if (string.IsNullOrEmpty(text)) { StatusText.Text = "There is no extracted text to copy."; return; }
+        if (string.IsNullOrEmpty(text)) return;
         Clipboard.SetText(text);
-        StatusText.Text = "Extracted text copied to clipboard.";
     }
 
     private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e) => SelectSearchMatch(forward: true, fromBeginning: true);
@@ -340,19 +369,19 @@ public partial class MainWindow : Window
         ClearSearchHighlights();
         _searchMatches.Clear();
         foreach (var paragraph in ExtractedTextBox.Document.Blocks.OfType<Paragraph>())
-        foreach (var run in paragraph.Inlines.OfType<Run>())
-        {
-            var searchFrom = 0;
-            while (searchFrom <= run.Text.Length - query.Length)
+            foreach (var run in paragraph.Inlines.OfType<Run>())
             {
-                var found = run.Text.IndexOf(query, searchFrom, StringComparison.CurrentCultureIgnoreCase);
-                if (found < 0) break;
-                var start = run.ContentStart.GetPositionAtOffset(found, LogicalDirection.Forward);
-                var end = run.ContentStart.GetPositionAtOffset(found + query.Length, LogicalDirection.Backward);
-                _searchMatches.Add(new TextRange(start, end));
-                searchFrom = found + query.Length;
+                var searchFrom = 0;
+                while (searchFrom <= run.Text.Length - query.Length)
+                {
+                    var found = run.Text.IndexOf(query, searchFrom, StringComparison.CurrentCultureIgnoreCase);
+                    if (found < 0) break;
+                    var start = run.ContentStart.GetPositionAtOffset(found, LogicalDirection.Forward);
+                    var end = run.ContentStart.GetPositionAtOffset(found + query.Length, LogicalDirection.Backward);
+                    _searchMatches.Add(new TextRange(start, end));
+                    searchFrom = found + query.Length;
+                }
             }
-        }
 
         if (_searchMatches.Count == 0)
         {
@@ -377,6 +406,15 @@ public partial class MainWindow : Window
         }
         var selectedMatch = _searchMatches[_currentSearchMatchIndex];
         ExtractedTextBox.Selection.Select(selectedMatch.Start, selectedMatch.End);
+        if (selectedMatch.Start.Parent is FrameworkContentElement contentElement)
+            contentElement.BringIntoView();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            var characterRect = selectedMatch.Start.GetCharacterRect(LogicalDirection.Forward);
+            if (characterRect.IsEmpty) return;
+            var targetOffset = Math.Max(0, ExtractedTextBox.VerticalOffset + characterRect.Top - 24);
+            ExtractedTextBox.ScrollToVerticalOffset(targetOffset);
+        }));
         SearchMatchStatus.Text = $"{_currentSearchMatchIndex + 1} of {_searchMatches.Count}";
     }
 
@@ -387,8 +425,8 @@ public partial class MainWindow : Window
         try
         {
             foreach (var paragraph in ExtractedTextBox.Document.Blocks.OfType<Paragraph>())
-            foreach (var run in paragraph.Inlines.OfType<Run>())
-                run.Background = Brushes.Transparent;
+                foreach (var run in paragraph.Inlines.OfType<Run>())
+                    run.Background = Brushes.Transparent;
         }
         finally { _isApplyingSearchHighlights = wasApplying; }
     }
@@ -426,7 +464,6 @@ public partial class MainWindow : Window
 
     private void ShowError(string title, Exception ex)
     {
-        StatusText.Text = title + ".";
         MessageBox.Show(this, $"{title}.\n\n{ex.Message}", "OcrDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }
